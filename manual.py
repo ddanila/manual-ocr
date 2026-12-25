@@ -25,7 +25,7 @@ def write(path, data):
     )
 
 
-def prepare(src, number, out, *, width=None, crop=None, expected=None):
+def prepare(src, number, out, *, width=None, crop=None, expected=None, clockwise=False):
     if number < 1:
         raise ValueError("Scan numbers start at 1")
     checksum = digest(src)
@@ -35,6 +35,8 @@ def prepare(src, number, out, *, width=None, crop=None, expected=None):
     args = ["convert", "-"]
     if width:
         args += ["-resize", f"{width}x"]
+    if clockwise:
+        args += ["-rotate", "90"]
     if crop:
         if not re.fullmatch(r"\d+x\d+\+\d+\+\d+", crop):
             raise ValueError("Use WIDTHxHEIGHT+X+Y")
@@ -50,6 +52,7 @@ def prepare(src, number, out, *, width=None, crop=None, expected=None):
             "sha256": checksum,
             "scan": number,
             "width": width,
+            "clockwise": clockwise,
             "crop": crop,
             "image_sha256": digest(image),
         },
@@ -157,6 +160,7 @@ def main():
     p.add_argument("out", type=Path)
     p.add_argument("--width", type=int)
     p.add_argument("--crop")
+    p.add_argument("--clockwise", action="store_true")
     p = sub.add_parser("read")
     p.add_argument("out", type=Path)
     p.add_argument("model", choices=["qwen", "ppocr"])
@@ -169,7 +173,9 @@ def main():
     p.add_argument("--prose", action="store_true")
     a = parser.parse_args()
     if a.action == "prepare":
-        prepare(a.source, a.scan, a.out, width=a.width, crop=a.crop)
+        prepare(
+            a.source, a.scan, a.out, width=a.width, crop=a.crop, clockwise=a.clockwise
+        )
     elif a.action == "read":
         read(a.out, a.model, a.models, a.cli, a.tokens)
     else:

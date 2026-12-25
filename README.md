@@ -72,3 +72,25 @@ and book-specific orientation rules remain in EMURAL.
 
 Code is distributed under [GPL v3](LICENSE). Models and manuals retain their
 own terms and are not distributed here.
+
+## Build a disagreement queue
+
+Supply plain UTF-8 readings of the same region. The first file anchors
+line numbers and zero-based character offsets. Additional files may include
+a matched passage from a full page, a crop, or historical OCR. Keep page
+and crop identities in the input paths.
+
+```sh
+python3 review.py runs/ural/ppocr/text.txt runs/ural/qwen/text.txt > runs/ural/queue.json
+```
+
+The queue records input hashes and each difference in context. Alignment
+ignores whitespace but preserves leading zeros, punctuation and script
+differences. Inspect the image even when all readings agree. For wide
+tables, compare individual rows. The tool never votes or rewrites a source.
+Reuse the files in an existing trial to resume review. After an interrupted
+read, move the incomplete backend directory aside before retrying.
+
+For sideways rows use `prepare --clockwise`. Coordinates refer to the
+image **after** resizing and clockwise rotation. See the [technical
+benchmark](FINDINGS.md#two-numerical-strips) for examples.

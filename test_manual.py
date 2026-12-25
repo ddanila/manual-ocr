@@ -41,3 +41,19 @@ class Tests(unittest.TestCase):
                 prepare(Path(__file__), 1, out)
                 with self.assertRaises(FileExistsError):
                     prepare(Path(__file__), 1, out)
+
+
+class ReviewTests(unittest.TestCase):
+    def test_numeric(self):
+        from review import align
+
+        diffs = list(align("А\n0011 37 0000", "A\n011 37 0000 φ"))
+        self.assertEqual(diffs[0]["anchor"], ["А", "0011"])
+        self.assertEqual(diffs[-1]["reading"], ["φ"])
+        self.assertEqual(diffs[-1]["line"], 2)
+
+    def test_empty(self):
+        from review import align
+
+        self.assertEqual(next(align("", "00"))["offset"], 0)
+        self.assertEqual(list(align("1  2", "1\n2")), [])

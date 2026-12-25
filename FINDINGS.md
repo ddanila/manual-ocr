@@ -42,3 +42,39 @@ selection were checked. No new Iskra inference is claimed. The reviewed
 text corrects two source misprints and preserves a duplicate РгИО row.
 A literal reading may differ from that edited text. Check disagreements
 against the image before changing any designation.
+
+## Two numerical strips
+
+The following inputs use the same local Ural editions as the
+[scan register](https://github.com/ddanila/emural/tree/master/reference).
+Run the commands from this repository and use the read and review commands
+in the README on each trial.
+
+```sh
+python3 manual.py prepare ../emural/reference/zhdanyuk_ural_pult.djvu 13 runs/decimal --width 1240 --crop 960x65+120+975
+python3 manual.py prepare ../emural/reference/tu2.djvu 34 runs/binary --width 930 --clockwise --crop 765x42+415+164
+```
+
+The Qwen output limit was 70 tokens. Both engines saw identical pixels
+within each trial. The metric counts character edits including spaces
+and punctuation after trimming outer whitespace.
+
+| Input | Checked characters | PP-OCR edits | Qwen edits |
+| --- | ---: | ---: | ---: |
+| Zhdanyuk p. 12, decimal digits in binary groups | 47 | 0 | 0 |
+| Volume 2 p. 33, first memory operand | 48 | 10 | 30 |
+
+The first strip reads `1,1001 0011 0111 0110 1000 1001 0100 0011 0010.`
+The second uses typewritten I-shaped ones. The digit reference, checked
+against the following register row, is
+`0,11 101 010 101 101 001 000 011 101 111 100 110`.
+Substituting ASCII I→1 and O→0 only for diagnosis leaves two PP-OCR edits
+and one Qwen edit. Qwen still reads the penultimate triad as 000 where
+the repeated operand shows 100. No translation of lookalikes is applied
+by the scorer. Numeric review needs an independent check of group lengths
+and bit values even when prose recognition is excellent.
+
+Several wider readings were interrupted under load. The completed Qwen
+runs took 114 s and 163 s respectively, with other CPU work in progress.
+Use these results for error analysis only. They are unsuitable for
+predicting sustained throughput.
