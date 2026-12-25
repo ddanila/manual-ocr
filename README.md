@@ -1,0 +1,74 @@
+# manual-ocr
+
+Run one page of a Russian technical manual through local OCR and compare
+the reading with a checked transcription. The first examples cover the
+Ural control panel and Iskra-1256 logic unit. See [measurements and limitations](FINDINGS.md).
+
+Use Python 3.11 or later, DjVuLibre (`ddjvu`) and ImageMagick (`convert`).
+Only the PP-OCR backend needs Python packages. Scans, weights and run
+directories stay local. The scripts do not download models.
+
+## Prepare a trial
+
+From this checkout, using the [Ural reference folder](https://github.com/ddanila/emural/tree/master/reference)
+with its local DjVu and offline wiki, or the [Iskra manual on main](https://github.com/ddanila/iskra-1256-schematics/tree/main/Документация/3.030.002%20ТО),
+run the applicable example.
+
+```sh
+python3 examples.py ural ../emural/reference runs/ural
+python3 examples.py iskra '../iskra-1256/third_party/schematics/Документация/3.030.002 ТО' runs/iskra
+```
+
+These commands check the edition, extract the reference and render an image.
+Inspect `input.png` before inference. Only the image goes to the model.
+Iskra scan 25 contains printed page 45 on the right. The example crops that
+half and extracts its section of `OCR.txt`. Ural uses the first passage
+between dividers in `wiki/zhdanyuk_pult.md`.
+
+For a different DjVu, use a one-based scan number. Cropping follows resizing.
+
+```sh
+python3 manual.py prepare book.djvu 3 runs/sample --width 960 --crop 960x500+0+0
+```
+
+## Read and compare
+
+[Install the desired backend](SETUP.md) once. Run either or both commands
+below, then score the available readings.
+
+```sh
+python3 manual.py read runs/ural qwen
+.venv/bin/python manual.py read runs/ural ppocr
+python3 manual.py score runs/ural/reference.txt runs/ural/*/text.txt --prose
+```
+
+For the longer Iskra list, use `python3 manual.py read runs/iskra qwen --tokens 1200`
+and omit `--prose` when scoring. Check the last line for truncation.
+The default output limit is 420 tokens with a 2048-token context.
+Use smaller crops if a page exceeds the context.
+
+Each trial records the input checksum, rendering parameters and image hash.
+The backend subdirectory holds text, wall time and weight hashes, plus
+region coordinates for PP-OCR or command and diagnostic log for Qwen.
+Use a fresh output directory to repeat a trial. Existing readings are
+never overwritten.
+
+The score is Levenshtein edits divided by reference characters. By default
+only leading and trailing whitespace is stripped. Prose mode also collapses
+whitespace and joins words split by a hyphen and newline. That can erase a
+meaningful hyphen. Case, punctuation and lookalike scripts remain distinct.
+The JSON differences use zero-based offsets into the scored reference and
+are for review. Their grouping may differ from the minimum edit path.
+
+Check uncertain readings against the scan. Make corrections in the owning
+project after review. Keep raw readings unchanged.
+
+## Development
+
+Run `python3 -m unittest -v` without models or scans. The PP-OCR adapter
+derives from [EMURAL's scanner](https://github.com/ddanila/emural/blob/958cebdec52ee2a17ba1019aa90a91cd89e64c58/reference/recognize.py).
+The [full-volume PDF exporter](https://github.com/ddanila/emural/blob/958cebdec52ee2a17ba1019aa90a91cd89e64c58/reference/export_ocr.py)
+and book-specific orientation rules remain in EMURAL.
+
+Code is distributed under [GPL v3](LICENSE). Models and manuals retain their
+own terms and are not distributed here.
