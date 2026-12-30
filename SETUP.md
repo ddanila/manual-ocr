@@ -68,10 +68,23 @@ separate terminals while the passes are being read:
 ```sh
 llama-server --jinja --special -m Unlimited-OCR-Q8_0.gguf \
   --mmproj mmproj-Unlimited-OCR-F16.gguf \
-  --host 127.0.0.1 --port 8089 -c 16384 --temp 0 -np 1
+  --host 127.0.0.1 --port 8089 -c 16384 --temp 0 -np 1 --cache-ram 0
 llama-server --jinja -m GLM-OCR-Q8_0.gguf --mmproj mmproj-GLM-OCR-Q8_0.gguf \
-  --host 127.0.0.1 --port 8090 -c 16384 --temp 0 -np 1
+  --host 127.0.0.1 --port 8090 -c 16384 --temp 0 -np 1 --cache-ram 0
 ```
+
+`--cache-ram 0` matters for batches. By default `llama-server` keeps old
+prompts in up to 8 GB of memory per server, and OCR never reuses them. Ollama
+runs the same server. For a long batch, start a separate instance with the
+cache off and point `quorum.OLLAMA` at it:
+
+```sh
+LLAMA_ARG_CACHE_RAM=0 OLLAMA_HOST=127.0.0.1:11435 ollama serve
+```
+
+On 40 pages the three servers grew to 30 GB with the cache. Without it they
+stayed at 1.9 GB (Unlimited-OCR), 1.6 GB (GLM-OCR) and 3.3 GB (Qwen3-VL-8B)
+of process footprint, which leaves out most of the memory-mapped weights.
 
 The tested files have these SHA-256 hashes:
 
