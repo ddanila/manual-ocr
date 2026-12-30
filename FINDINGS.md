@@ -153,6 +153,7 @@ New candidates on the same page, whole image, M3 Pro:
 | Model | Runtime | Seconds | Edits in 1373 |
 | --- | --- | ---: | ---: |
 | Qwen3-VL-8B, 4-bit | Ollama 0.33.3 | 63 and 103 | 17 |
+| Qwen3-VL-8B, 4-bit | Ollama 0.40.26 | 46 | 18 |
 | Qwen3-VL-8B, 4-bit | mlx-vlm 0.8.6 | 49 | 18 |
 | Qwen3.5-9B | Ollama 0.33.3 | 79 | 25 |
 | GLM-OCR, Q8 | llama.cpp | 25 | 68 |
@@ -168,7 +169,13 @@ Halving the page image cut Qwen to 31 s but raised its edits from 17 to 72.
 At 70% it took 37 s with 23 edits. Keep the 2x enlargement.
 
 Timings are single runs with uncontrolled load. The two Ollama timings show
-the spread. MLX was somewhat faster here and equally accurate.
+the spread. MLX was faster than Ollama 0.33.3 here and equally accurate.
+
+Use Ollama 0.40.26 or later. It closed that gap, still running this model on
+its bundled llama.cpp. The full-page prompt fell from 4096 to 2221 tokens,
+so it scales large images down further. On printed page 20 some words improved
+(ПЗУ, Стэк) and others got worse (ЦИКЛ, разряда). Readings differ between
+versions, so compare models only within one version.
 
 ### Lessons from other local projects
 
