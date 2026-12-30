@@ -63,6 +63,48 @@ are for review. Their grouping may differ from the minimum edit path.
 Check uncertain readings against the scan. Make corrections in the owning
 project after review. Keep raw readings unchanged.
 
+## Quorum of local engines
+
+Use this for pages where names and numbers matter. Seven passes from five
+model families read the same `input.png`, then vote on each word.
+
+```sh
+.venv/bin/python quorum.py read runs/iskra     # resumable, one pass at a time
+python3 quorum.py vote runs/iskra              # consensus.txt and check.tsv
+python3 quorum.py vote runs/iskra --skip gemma # what does one pass add?
+```
+
+| Pass | Family | Engine |
+| --- | --- | --- |
+| `qwen8` | qwen | `qwen3-vl:8b-instruct` in Ollama, whole image; the anchor |
+| `qwen8-top`, `qwen8-bottom` | qwen | Same model on overlapping 58% crops at 1.5x |
+| `gemma` | gemma | `gemma3:12b` in Ollama |
+| `uocr` | uocr | Unlimited-OCR in a llama.cpp server |
+| `ppocr` | ppocr | PP-OCRv5 East Slavic |
+| `tesseract` | tesseract | Tesseract, Russian model |
+
+Choose a subset with `--passes`. An existing `qwen` reading from `manual.py`
+votes too, as part of the qwen family. [Setup](SETUP.md#quorum-engines) is needed once.
+
+Rules:
+
+- A word is accepted when three passes from two families agree. Passes of
+  one family misread alike, so their agreement alone proves nothing.
+- Names and numbers must also match in case and in pairs such as 0/О and 3/З.
+  Latin and Cyrillic lookalikes count as equal. `--strict` changes the pattern.
+- Dropping a word needs the same quorum. Text missing from the anchor is
+  listed when two families see it, but is not inserted.
+- The prompt gives no sample names. Listing expected abbreviations makes
+  models return them. Keep this rule when supplying `--prompt`.
+- Answers cut at the token limit are retried once with a repeat penalty,
+  then saved as `runaway.txt` and excluded.
+
+`consensus.txt` is a draft without line breaks. **An accepted word can still
+be wrong**, so check every name and number against the scan before
+publishing, starting with `check.tsv`. The vote suits prose and
+lists. For wide tables, sideways pages and formulas, first turn the page
+upright and cut it into rows or cells. See the [quorum results](FINDINGS.md#quorum-voting).
+
 ## Development
 
 Run `python3 -m unittest -v` without models or scans. The PP-OCR adapter
@@ -87,9 +129,9 @@ python3 review.py runs/ural/ppocr/text.txt runs/ural/qwen/text.txt > runs/ural/q
 The queue records input hashes and each difference in context. Alignment
 ignores whitespace but preserves leading zeros, punctuation and script
 differences. Inspect the image even when all readings agree. For wide
-tables, compare individual rows. The tool never votes or rewrites a source.
+tables, compare individual rows. `review.py` never votes or rewrites a source.
 Reuse the files in an existing trial to resume review. After an interrupted
-read, move the incomplete backend directory aside before retrying.
+`manual.py` read, move the incomplete backend directory aside before retrying.
 
 For sideways rows use `prepare --clockwise`. Coordinates refer to the
 image **after** resizing and clockwise rotation. See the [technical

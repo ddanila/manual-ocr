@@ -57,3 +57,68 @@ class ReviewTests(unittest.TestCase):
 
         self.assertEqual(next(align("", "00"))["offset"], 0)
         self.assertEqual(list(align("1  2", "1\n2")), [])
+
+
+class QuorumTests(unittest.TestCase):
+    def test_quorum(self):
+        from quorum import vote
+
+        a = "адрес РгА равен 100"
+        draft, rows = vote({"qwen8": a, "gemma": a, "ppocr": a})
+        self.assertEqual((" ".join(draft), rows), (a, []))
+        # One family agreeing with itself is not a quorum.
+        same = {"qwen8": a, "qwen8-top": a, "qwen8-bottom": a}
+        self.assertEqual(len(vote(same)[1]), 4)
+
+    def test_strict(self):
+        from quorum import vote
+
+        # Loose alignment merges О and 0. A number still needs an exact match.
+        rows = vote({"qwen8": "код 1О0", "gemma": "код 100", "ppocr": "код 100"})[1]
+        self.assertEqual([(r[2], r[3], r[4]) for r in rows], [("100", 2, "strict")])
+        # Latin and Cyrillic capitals look the same on paper.
+        self.assertEqual(
+            vote({"qwen8": "код РА1", "gemma": "код PA1", "ppocr": "код РА1"})[1], []
+        )
+
+    def test_gaps(self):
+        from quorum import vote
+
+        readings = {"qwen8": "б в", "gemma": "а б в", "ppocr": "а б в"}
+        draft, rows = vote(readings)
+        self.assertEqual(draft, ["б", "в"])
+        self.assertEqual((rows[0][0], rows[0][4]), (0, "missing"))
+
+    def test_deletion(self):
+        from quorum import vote
+
+        readings = {"qwen8": "а ША б", "gemma": "а б", "ppocr": "а б"}
+        self.assertEqual(vote(readings)[0], ["а", "ША", "б"])
+        draft, rows = vote({**readings, "uocr": "а б"})
+        self.assertEqual(draft, ["а", "б"])
+        self.assertEqual(len(rows), 1)
+
+    def test_crop_abstains(self):
+        from quorum import vote
+
+        a = "один два три четыре"
+        readings = {"qwen8": a, "gemma": a, "ppocr": a, "qwen8-top": "один два"}
+        self.assertEqual(vote(readings)[1], [])
+
+    def test_cut_answer(self):
+        import quorum
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "input.png").write_bytes(b"image")
+            checksum = quorum.manual.digest(out / "input.png")
+            (out / "source.json").write_text(f'{{"image_sha256": "{checksum}"}}')
+            with (
+                patch("quorum.ollama_digest", return_value="0"),
+                patch("quorum.ollama", return_value=("а а а", "length", {})),
+            ):
+                quorum.read(out, "qwen8")
+            self.assertTrue((out / "qwen8/runaway.txt").exists())
+            self.assertFalse((out / "qwen8/text.txt").exists())
+            with self.assertRaises(ValueError):
+                quorum.report(out)

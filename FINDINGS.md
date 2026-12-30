@@ -78,3 +78,65 @@ Several wider readings were interrupted under load. The completed Qwen
 runs took 114 s and 163 s respectively, with other CPU work in progress.
 Use these results for error analysis only. They are unsuitable for
 predicting sustained throughput.
+
+## Quorum voting
+
+The voting scripts from the Iskra-1256 work were generalized into `quorum.py`
+and replayed on their cached readings: 33 pages of two manuals, 5782 anchor
+words. The original flagged 739 words. The new version flags all of those and
+97 more, and lists 17 places where the anchor missed text. The additions
+come from exact matching of names and numbers, which the original described
+but did not enforce, and from reporting text that only two families saw.
+
+Iskra printed page 45 has a transcription checked against the scan. Its
+archived Tesseract text is that transcription, so Tesseract was left out.
+The other six passes gave 202 words, with 33 rows to check.
+
+| Reading | Edits in 1373 characters |
+| --- | ---: |
+| Qwen3-VL-8B, whole page | 13 |
+| Quorum draft | 12 |
+| Unlimited-OCR | 69 |
+| Gemma 3 12B | 146 |
+| PP-OCRv5 | 337 |
+
+The draft is barely better than the best single model. The value is
+the review list: it contained 10 of the 12 places where Qwen differed from
+the checked text. The other two, ШФА read as ША and Выз read as Внз, **passed
+the quorum with a wrong reading**. This is one page; do not extrapolate a rate.
+
+Dropping passes on four pages (975 words) with the original scripts:
+
+| Left out | Flagged words |
+| --- | ---: |
+| Nothing | 118 |
+| PP-OCR | 134 |
+| Tesseract | 134 |
+| Gemma | 153 |
+| Unlimited-OCR | 176 |
+| Both Qwen crops | 235 |
+
+More flags mean more review work, not more errors found.
+
+A live run of all seven passes on a 1640 × 560 crop of page 45 took 76 s
+of recognition on an M3 Pro. Whole pages took about 4.5 minutes earlier.
+
+### Lessons from other local projects
+
+- Crop before raising the resolution. On one dense Russian spread, paragraph
+  crops fixed both known errors at 300 dpi and 600 dpi added nothing.
+- Crop number tables into columns or half-tables. Whole pages of a
+  handwritten octal listing came back with misaligned columns. Even with
+  crops, 57 of 448 rows differed from the reviewed values.
+- Valid syntax does not prove a digit. Use group lengths, checksums or
+  recalculation where the source allows it.
+- Turn sideways pages upright. Unrotated ones sent Qwen into repetition loops.
+- Joining pages to repair page breaks worked for two or three pages with
+  Qwen3-VL-30B. Four pages produced invented text.
+- Models silently correct the source. Qwen changed a typist's М06 to the
+  expected М07, while Unlimited-OCR kept it.
+- Engines that answer in Latin letters write И03 as H03. Two families can
+  then agree on the wrong letter. Fold such pairs only where the notation
+  rules out the other letter.
+- Word voting fails on logic formulas, because each engine writes and joins
+  the operators differently.
