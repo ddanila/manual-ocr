@@ -69,6 +69,9 @@ class QuorumTests(unittest.TestCase):
         # One family agreeing with itself is not a quorum.
         same = {"qwen8": a, "qwen8-top": a, "qwen8-bottom": a}
         self.assertEqual(len(vote(same)[1]), 4)
+        # Two families settle a word but not a name or number.
+        rows = vote({"qwen8": a, "qwen8-top": a, "gemma": a})[1]
+        self.assertEqual([(r[1], r[3]) for r in rows], [("РгА", 2), ("100", 2)])
 
     def test_strict(self):
         from quorum import vote

@@ -65,34 +65,35 @@ project after review. Keep raw readings unchanged.
 
 ## Quorum of local engines
 
-Use this for pages where names and numbers matter. Seven passes from five
-model families read the same `input.png`, then vote on each word.
+Use this for pages where names and numbers matter. Five engines from
+different model families read the same `input.png`, then vote on each word.
 
 ```sh
 .venv/bin/python quorum.py read runs/iskra     # resumable, one pass at a time
 python3 quorum.py vote runs/iskra              # consensus.txt and check.tsv
-python3 quorum.py vote runs/iskra --skip gemma # what does one pass add?
+python3 quorum.py vote runs/iskra --skip glm   # what does one pass add?
 ```
 
 | Pass | Family | Engine |
 | --- | --- | --- |
 | `qwen8` | qwen | `qwen3-vl:8b-instruct` in Ollama, whole image; the anchor |
-| `qwen8-top`, `qwen8-bottom` | qwen | Same model on overlapping 58% crops at 1.5x |
-| `gemma` | gemma | `gemma3:12b` in Ollama |
 | `uocr` | uocr | Unlimited-OCR in a llama.cpp server |
+| `glm` | glm | GLM-OCR in a second llama.cpp server |
 | `ppocr` | ppocr | PP-OCRv5 East Slavic |
 | `tesseract` | tesseract | Tesseract, Russian model |
 
 Choose a subset with `--passes`. An existing `qwen` reading from `manual.py`
-votes too, as part of the qwen family. [Setup](SETUP.md#quorum-engines) is needed once.
+votes too, as part of the qwen family. So do the optional passes `gemma`,
+`qwen8-top` and `qwen8-bottom`, which [cost more than they add](FINDINGS.md#which-passes-earn-their-time). [Setup](SETUP.md#quorum-engines) is needed once.
 
 Rules:
 
-- A word is accepted when three passes from two families agree. Passes of
-  one family misread alike, so their agreement alone proves nothing.
+- Each family has one vote. Several passes of one model misread alike, so
+  their agreement proves nothing.
+- A word needs two families. A name or number needs three.
 - Names and numbers must also match in case and in pairs such as 0/О and 3/З.
   Latin and Cyrillic lookalikes count as equal. `--strict` changes the pattern.
-- Dropping a word needs the same quorum. Text missing from the anchor is
+- Dropping a word needs three families. Text missing from the anchor is
   listed when two families see it, but is not inserted.
 - The prompt gives no sample names. Listing expected abbreviations makes
   models return them. Keep this rule when supplying `--prompt`.

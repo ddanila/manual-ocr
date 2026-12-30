@@ -1,6 +1,9 @@
 # Local model setup
 
-Run these commands from the repository root on Linux. Only setup needs
+The working machine is an Apple Silicon Mac: start with
+[Quorum engines](#quorum-engines). The PP-OCRv5 commands work on both
+systems. The Qwen3-VL-4B section is a record of the Linux benchmark.
+Run commands from the repository root. Only setup needs
 network access. Existing model directories can be supplied with `--models`
 and a local llama.cpp executable with `--cli`. Each reading checks its model
 files against the committed SHA-256 manifest before inference.
@@ -52,7 +55,6 @@ Use `shasum -a 256 -c` where `sha256sum` is missing.
 
 ```sh
 ollama pull qwen3-vl:8b-instruct
-ollama pull gemma3:12b
 ```
 
 Ollama must be running on port 11434. Each reading records the model digest.
@@ -60,12 +62,15 @@ Ollama must be running on port 11434. Each reading records the model digest.
 Tesseract needs `rus.traineddata`. Give its folder with `--tessdata` or the
 `TESSDATA` variable if it is not in the default location.
 
-Unlimited-OCR runs in a separate terminal while its pass is being read:
+Unlimited-OCR and [GLM-OCR](https://huggingface.co/ggml-org/GLM-OCR-GGUF) run in
+separate terminals while the passes are being read:
 
 ```sh
 llama-server --jinja --special -m Unlimited-OCR-Q8_0.gguf \
   --mmproj mmproj-Unlimited-OCR-F16.gguf \
   --host 127.0.0.1 --port 8089 -c 16384 --temp 0 -np 1
+llama-server --jinja -m GLM-OCR-Q8_0.gguf --mmproj mmproj-GLM-OCR-Q8_0.gguf \
+  --host 127.0.0.1 --port 8090 -c 16384 --temp 0 -np 1
 ```
 
 The tested files have these SHA-256 hashes:
@@ -73,7 +78,9 @@ The tested files have these SHA-256 hashes:
 ```text
 4f28c295e1fcf67a97488e356f2b4372da4702b77fdfad0fa138b5821325743c  mmproj-Unlimited-OCR-F16.gguf
 234c36f679a3768f5564e9e02c2c1deacbd5677b9c8558a57133f1813f6dd3b8  Unlimited-OCR-Q8_0.gguf
+45bc244a6446aff850521dc41f18bc8d7105ad5f0c2c8c28af04e7cc4f4d50b1  GLM-OCR-Q8_0.gguf
+9c4b58e33e316ed142eb5dcb41abec3844d3e6e5dc361ffb782c3fa9d175141f  mmproj-GLM-OCR-Q8_0.gguf
 ```
 
 Leave out an engine that is not installed, for example
-`--passes ppocr,qwen8,qwen8-top,gemma`.
+`--passes ppocr,tesseract,qwen8,glm`.

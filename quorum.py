@@ -1,7 +1,8 @@
 """Read one region with several independent local engines and vote per word.
 
-A quorum needs three readings from two model families. The result is a draft:
-everything below quorum is listed for a check against the scan.
+Each model family has one vote, however many passes it makes. Words need two
+families, names and numbers three. The result is a draft: everything below
+quorum is listed for a check against the scan.
 """
 
 import argparse
@@ -21,7 +22,11 @@ from pathlib import Path
 import manual
 
 OLLAMA = "http://127.0.0.1:11434"
-UOCR = "http://127.0.0.1:8089"
+# llama.cpp servers: pass engine -> address and the prompt its model expects
+SERVERS = {
+    "uocr": ("http://127.0.0.1:8089", "document parsing."),
+    "glm": ("http://127.0.0.1:8090", "OCR:"),
+}
 # No example names or abbreviations: a prior in the prompt comes back as a reading.
 PROMPT = """Перепиши текст с этого изображения дословно. Это распознавание текста, а не пересказ.
 Сохраняй абзацы и нумерацию пунктов. Каждый элемент перечня пиши с новой строки. Сокращения, обозначения, формулы и числа переписывай точно по буквам и цифрам, не исправляй, не расшифровывай и не заменяй похожими. Таблицы оформляй как Markdown. Нечитаемое место помечай [?], не угадывай. Выведи только текст."""
@@ -33,13 +38,14 @@ PASSES = {
     "qwen8-bottom": ("qwen", "ollama", "qwen3-vl:8b-instruct", (0.42, 1)),
     "gemma": ("gemma", "ollama", "gemma3:12b", None),
     "uocr": ("uocr", "uocr", "Unlimited-OCR", None),
+    "glm": ("glm", "glm", "GLM-OCR", None),
     "ppocr": ("ppocr", "ppocr", None, None),
     "tesseract": ("tesseract", "tesseract", None, None),
     "qwen": ("qwen", "llama.cpp", None, None),  # written by manual.py read
 }
 FAMILY = {name: p[0] for name, p in PASSES.items()}
 CROPS = {name for name, p in PASSES.items() if p[3]}
-DEFAULT = "ppocr,tesseract,qwen8,qwen8-top,qwen8-bottom,gemma,uocr"
+DEFAULT = "ppocr,tesseract,qwen8,glm,uocr"
 
 SCRIPT = str.maketrans("aeopcxkmtbhyurnAEOPCXKMTBHY", "аеорсхкмтвнуигпАЕОРСХКМТВНУ")
 FOLD = str.maketrans("il|зoоёйъ—–−→«»“”", '111300еиь--->""""')
@@ -87,17 +93,18 @@ def ollama_digest(model):
     raise ValueError(f"{model} is not installed in Ollama")
 
 
-def uocr(image):
+def server(engine, image):
+    url, prompt = SERVERS[engine]
     options = {"temperature": 0, "max_tokens": 6000, "repeat_penalty": 1.0}
     content = [
         {
             "type": "image_url",
             "image_url": {"url": "data:image/png;base64," + image},
         },
-        {"type": "text", "text": "document parsing."},
+        {"type": "text", "text": prompt},
     ]
     r = post(
-        UOCR + "/v1/chat/completions",
+        url + "/v1/chat/completions",
         {**options, "messages": [{"role": "user", "content": content}]},
     )["choices"][0]
     return r["message"]["content"], r.get("finish_reason"), options
@@ -145,7 +152,7 @@ def read(out, name, models=Path("models"), prompt=PROMPT, tessdata=None):
             info.update(digest=ollama_digest(model), prompt=prompt)
             text, reason, options = ollama(model, encoded, prompt)
         else:
-            text, reason, options = uocr(encoded)
+            text, reason, options = server(engine, encoded)
         info["options"] = options
     if not text.strip():
         raise ValueError(f"No recognized text from {name}")
@@ -212,18 +219,19 @@ def vote(readings, anchor="qwen8", family=FAMILY, crops=CROPS, strict=STRICT):
     draft, rows = [], []
     for i in range(len(ref) + 1):
         if len({family[n] for n in gaps[i]}) >= 2:
-            rows.append([i, "", "", len(gaps[i]), "missing", context(i), gaps[i]])
+            support = len({family[n] for n in gaps[i]})
+            rows.append([i, "", "", support, "missing", context(i), gaps[i]])
         if i == len(ref):
             break
         groups = {}
         for name, raw in seen[i].items():
             groups.setdefault(norm(raw) if raw else "", []).append(name)
         absent = groups.get("", [])
-        if len(absent) < 3 or len({family[n] for n in absent}) < 2:
+        if len({family[n] for n in absent}) < 3:
             groups.pop("", None)  # dropping a word also needs a quorum
         key, names = max(
             groups.items(),
-            key=lambda g: (len(g[1]), len({family[n] for n in g[1]}), anchor in g[1]),
+            key=lambda g: (len({family[n] for n in g[1]}), anchor in g[1]),
         )
         raw = Counter(seen[i][n] for n in names).most_common(1)[0][0]
         kind = "word"
@@ -231,17 +239,19 @@ def vote(readings, anchor="qwen8", family=FAMILY, crops=CROPS, strict=STRICT):
         if re.search(strict, ref[i]) or re.search(strict, raw):
             # Names and numbers must match in case and in 0/О, 3/З and 1/l.
             kind = "strict"
-            forms = Counter(shape(seen[i][n]) for n in names if raw)
+            forms = {}
+            for n in names if raw else []:
+                forms.setdefault(shape(seen[i][n]), []).append(n)
             if forms:
-                form = forms.most_common(1)[0][0]
-                agree = [n for n in names if shape(seen[i][n]) == form]
+                agree = max(forms.values(), key=lambda f: len({family[n] for n in f}))
                 raw = next(seen[i][n] for n in agree)
         if raw:
             draft.append(raw)
-        accepted = len(agree) >= 3 and len({family[n] for n in agree}) >= 2
+        support = len({family[n] for n in agree})
+        accepted = support >= (3 if kind == "strict" or not raw else 2)
         changed = key != keys[i] or (kind == "strict" and shape(raw) != shape(ref[i]))
         if not accepted or changed:
-            rows.append([i, ref[i], raw, len(agree), kind, context(i), seen[i]])
+            rows.append([i, ref[i], raw, support, kind, context(i), seen[i]])
     return draft, rows
 
 
@@ -253,8 +263,8 @@ def report(out, anchor="qwen8", skip=(), strict=STRICT):
             readings[name] = path.read_text(encoding="utf-8")
     if anchor not in readings:
         raise ValueError(f"The anchor reading {anchor} is missing")
-    if len(readings) < 3 or len({FAMILY[n] for n in readings}) < 2:
-        raise ValueError("A quorum needs three readings from two model families")
+    if len({FAMILY[n] for n in readings}) < 3:
+        raise ValueError("A quorum needs readings from three model families")
     draft, rows = vote(readings, anchor, strict=strict)
     (out / "consensus.txt").write_text(" ".join(draft) + "\n", encoding="utf-8")
     with (out / "check.tsv").open("w", newline="", encoding="utf-8") as f:

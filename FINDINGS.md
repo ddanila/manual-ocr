@@ -82,7 +82,7 @@ predicting sustained throughput.
 ## Quorum voting
 
 The voting scripts from the Iskra-1256 work were generalized into `quorum.py`
-and replayed on their cached readings: 33 pages of two manuals, 5782 anchor
+and replayed on their cached readings: 34 pages of two manuals, 5782 anchor
 words. The original flagged 739 words. The new version flags all of those and
 97 more, and lists 17 places where the anchor missed text. The additions
 come from exact matching of names and numbers, which the original described
@@ -120,6 +120,55 @@ More flags mean more review work, not more errors found.
 
 A live run of all seven passes on a 1640 × 560 crop of page 45 took 76 s
 of recognition on an M3 Pro. Whole pages took about 4.5 minutes earlier.
+
+The numbers above describe the first version, which counted passes. The next
+section replaced that rule.
+
+### Which passes earn their time
+
+The Qwen passes were one model used three times: the whole page and two
+overlapping crops. On 34 cached pages the crops agreed with the whole page
+on 96% and 93% of the words they covered. When they differed, other engines
+backed the crop more often (145 words against 86), so crops do fix some
+errors. Their extra votes were the problem: with "three passes from two
+families" they settled a word with a single outside vote. Both wrong
+names accepted on page 45 went through that way.
+
+`quorum.py` now counts families, two for words and three for names and numbers:
+
+| Set, same cached pages | Flags on 34 pages | Page 45 flags | Qwen errors caught |
+| --- | ---: | ---: | ---: |
+| All seven passes | 1096 | 48 | 10 of 12 |
+| Without both Qwen crops | 1084 | 48 | 10 of 12 |
+| Without Gemma | 1787 | 66 | 10 of 12 |
+| Without Unlimited-OCR | 1673 | 64 | 9 of 12 |
+
+Under this rule the crops are redundant. Another family is not.
+Three families for every word caught 12 of 12, with 75 flags on that page
+and 1672 in total. Page 45 is the only page with a checked reference, so
+differences of one or two errors mean little.
+
+New candidates on the same page, whole image, M3 Pro:
+
+| Model | Runtime | Seconds | Edits in 1373 |
+| --- | --- | ---: | ---: |
+| Qwen3-VL-8B, 4-bit | Ollama 0.33.3 | 63 and 103 | 17 |
+| Qwen3-VL-8B, 4-bit | mlx-vlm 0.8.6 | 49 | 18 |
+| Qwen3.5-9B | Ollama 0.33.3 | 79 | 25 |
+| GLM-OCR, Q8 | llama.cpp | 25 | 68 |
+| Unlimited-OCR, Q8 | llama.cpp | 9 | 69 |
+| PaddleOCR-VL-1.8 | llama.cpp | 8 | 125 |
+| Gemma 3 12B | Ollama 0.33.3 | 50 | 277 |
+
+GLM-OCR replaced Gemma: half the time, 1.4 GB instead of 8 GB and fewer
+errors. In the vote it cut page 45 flags from 48 to 37 and caught 9 instead
+of 10. PaddleOCR-VL is a cheap candidate for a further family.
+
+Halving the page image cut Qwen to 31 s but raised its edits from 17 to 72.
+At 70% it took 37 s with 23 edits. Keep the 2x enlargement.
+
+Timings are single runs with uncontrolled load. The two Ollama timings show
+the spread. MLX was somewhat faster here and equally accurate.
 
 ### Lessons from other local projects
 
